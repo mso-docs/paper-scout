@@ -14,6 +14,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Now copy just the backend source (paths are relative to the repo root).
 COPY backend/app ./app
 
+# Run as an unprivileged user rather than root.
+RUN useradd --create-home --uid 10001 scout
+USER scout
+
 EXPOSE 8787
 
+# 0.0.0.0 is required inside a container; docker-compose.yml publishes the
+# port on 127.0.0.1 only.
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8787"]

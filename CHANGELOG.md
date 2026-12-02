@@ -3,10 +3,62 @@
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-This project has not yet had a versioned release; everything so far is
-tracked under [Unreleased].
+The hackathon build (September 12, 2026) is recorded below as 0.3.0, the
+extension version it shipped with.
 
-## [Unreleased]
+## [0.4.0] - 2026-11-17
+
+Post-hackathon hardening pass. Behavior and look are unchanged except where
+noted.
+
+### Added
+
+- Free, local AI through Ollama: `LLM_PROVIDER=ollama` with `OLLAMA_URL`,
+  `OLLAMA_MODEL` (default `llama3.2`), `OLLAMA_NUM_CTX`, and `OLLAMA_TIMEOUT`.
+  It needs no API key and is now the default in `backend/.env.example`. Long
+  papers are trimmed to the model's context window, and the chat answer carries
+  a warning when that happens. Errors say how to fix them (start Ollama, or
+  `ollama pull <model>`). `python -m app.smoke_ai` works with it at no cost.
+- `ALLOWED_ORIGINS`, `HOST`, and `PORT` settings.
+- GitHub Pages project page at `docs/index.html`.
+- Draft Chrome Web Store listing and submission checklist at
+  `docs/chrome-web-store-listing.md` (not submitted).
+- Backend tests for the Ollama provider, CORS policy, backend token,
+  request limits, placeholder keys, and log redaction (33 tests in total).
+
+### Changed
+
+- CORS no longer allows every origin. Only Chrome extension pages may call
+  the API from a browser, or the origins listed in `ALLOWED_ORIGINS`.
+- The backend binds to `127.0.0.1` by default. Docker Compose publishes the
+  port on `127.0.0.1` only, and the container runs as a non-root user.
+- Extension POST requests wait up to 3 minutes, since local models can be
+  slower than hosted ones. Extension version is now 0.4.0.
+- README rewritten around a free local quick start, with credits.
+- CODEOWNERS uses GitHub usernames instead of email addresses.
+
+### Fixed
+
+- Placeholder values copied from `.env.example`
+  (`your_openalex_api_key_here`, `your_huggingface_api_key_here`) were sent to
+  OpenAlex and Hugging Face as real keys, so those searches failed quietly.
+  Placeholders and blank values are now treated as unset, and the example
+  file leaves them blank.
+- Provider failure logs printed the full request URL, which for OpenAlex
+  included the API key, plus the user's highlighted text. Logs now record only
+  the provider and the HTTP status, and httpx request logging is kept at
+  WARNING.
+- arXiv queries are stripped of query syntax (quotes, parentheses, colons,
+  AND/OR/ANDNOT), so a highlighted claim cannot form a malformed search.
+- Oversized requests are rejected with 422 before any search or model call.
+- Unexpected server errors return a short JSON message instead of a stack
+  trace.
+- The backend token is compared in constant time.
+- The popup's Open sidebar button is wired up before the first capture
+  finishes, so an early click is no longer ignored.
+- Evidence links tell screen reader users that they open in a new tab.
+
+## [0.3.0] - 2026-09-12
 
 ### Fixed
 

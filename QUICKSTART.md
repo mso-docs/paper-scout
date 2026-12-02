@@ -23,7 +23,7 @@ Use the paper's HTML version; PDFs are not supported in this preview. An abstrac
 ## For Ruben and developers running locally
 
 1. Clone or pull the latest repository and load `extension/` using the steps above.
-2. If `backend/.env` does not exist, copy `backend/.env.example` to `backend/.env`. Edit an existing file instead of overwriting it. Set `LLM_PROVIDER` and the matching API key as described in the example. Keep AI provider keys in this file; the extension's optional backend token is a separate credential.
+2. If `backend/.env` does not exist, copy `backend/.env.example` to `backend/.env`. Edit an existing file instead of overwriting it. The example uses `LLM_PROVIDER=ollama`, which is free and needs no key: install [Ollama](https://ollama.com) and run `ollama pull llama3.2` first. To use OpenAI or Anthropic instead, set `LLM_PROVIDER` and the matching API key as described in the example. Keep AI provider keys in this file; the extension's optional backend token is a separate credential.
 3. With Docker and Docker Compose installed and running, open a terminal in the repository folder and run:
 
    ```sh
@@ -41,7 +41,7 @@ Use the paper's HTML version; PDFs are not supported in this preview. An abstrac
 - **After an extension update:** replace the downloaded files or pull the latest code, click **Reload** on Paper Scout's card at `chrome://extensions`, and reopen the popup/sidebar. If you moved the folder, load it unpacked again.
 - **Cannot connect:** confirm the backend is running and the saved URL is correct. A remote backend must be reachable from your computer. Click **Save connection** and accept the permission prompt; typing a URL alone does not grant access.
 - **Capture denied:** open the Paper Scout toolbar popup on the paper tab again to grant page access. Browser settings pages and PDFs cannot be captured.
-- **AI authentication or quota error:** the backend owner must check the configured provider credentials and available quota, then restart the backend after changing `.env`.
+- **AI errors:** with Ollama, make sure it is running and the model in `OLLAMA_MODEL` is pulled. With a paid provider, the backend owner must check the configured provider credentials and available quota, then restart the backend after changing `.env`.
 
 ## Planned easy installation
 

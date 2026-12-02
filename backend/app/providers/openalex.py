@@ -4,15 +4,18 @@ Requires an API key per the MVP's env var list (`OPENALEX_API_KEY`), sent
 as the `api_key` query param when `settings.openalex_api_key` is set.
 """
 
+import logging
 import re
 
 import httpx
 
 from app.config import settings
-from app.providers.base import NormalizedPaper
+from app.providers.base import NormalizedPaper, describe_error
 from app.throttle import throttle
 
 OPENALEX_API_URL = "https://api.openalex.org/works"
+
+logger = logging.getLogger("paper_scout.providers.openalex")
 
 _ARXIV_LANDING_RE = re.compile(r"arxiv\.org/abs/([^/?#]+)", re.IGNORECASE)
 
@@ -97,7 +100,7 @@ async def search(query: str, limit: int = 5) -> list[NormalizedPaper]:
             response.raise_for_status()
             payload = response.json()
     except Exception as exc:  # noqa: BLE001 - fail soft, never take down the investigation
-        print(f"[openalex] search failed for query={query!r}: {exc!r}")
+        logger.warning("search failed: %s", describe_error(exc))
         return []
 
     try:
@@ -109,5 +112,5 @@ async def search(query: str, limit: int = 5) -> list[NormalizedPaper]:
                 papers.append(paper)
         return papers[:limit]
     except Exception as exc:  # noqa: BLE001
-        print(f"[openalex] failed to parse response for query={query!r}: {exc!r}")
+        logger.warning("could not parse the response: %s", type(exc).__name__)
         return []

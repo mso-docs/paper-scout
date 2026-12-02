@@ -40,3 +40,7 @@ a { color: #21614e; }
 
 input[type="range"] { padding: 0; accent-color: #21614e; }
 .range-labels { display: flex; justify-content: space-between; font-size: 11px; color: #52665f; }
+
+/* Read by screen readers, hidden visually. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }

@@ -4,15 +4,18 @@ No API key required. Returns preprint metadata parsed from arXiv's Atom
 XML feed.
 """
 
+import logging
 import re
 import xml.etree.ElementTree as ET
 
 import httpx
 
-from app.providers.base import NormalizedPaper
+from app.providers.base import NormalizedPaper, describe_error
 from app.throttle import throttle
 
 ARXIV_API_URL = "https://export.arxiv.org/api/query"
+
+logger = logging.getLogger("paper_scout.providers.arxiv")
 
 _ATOM_NS = "http://www.w3.org/2005/Atom"
 
@@ -29,6 +32,15 @@ def _extract_arxiv_id(entry_id: str | None) -> str | None:
         return None
     match = re.search(r"abs/([^/]+)$", entry_id)
     return match.group(1) if match else entry_id
+
+
+def _clean_query(query: str) -> str:
+    """Remove arXiv query syntax from free text so a highlighted claim with
+    quotes, parentheses, colons, or the words AND/OR/ANDNOT cannot turn into
+    a malformed or unintended boolean search.
+    """
+    words = re.sub(r'[()":\[\]{}]', " ", query).split()
+    return " ".join(w for w in words if w not in {"AND", "OR", "ANDNOT"})
 
 
 def _extract_year(published: str | None) -> int | None:
@@ -89,7 +101,7 @@ async def search(query: str, limit: int = 5) -> list[NormalizedPaper]:
     normalized results. Fails soft: any network/parsing error returns [].
     """
     params = {
-        "search_query": f"all:{query}",
+        "search_query": f"all:{_clean_query(query)}",
         "start": 0,
         "max_results": limit,
     }
@@ -100,7 +112,7 @@ async def search(query: str, limit: int = 5) -> list[NormalizedPaper]:
             response = await client.get(ARXIV_API_URL, params=params)
             response.raise_for_status()
     except Exception as exc:  # noqa: BLE001 - fail soft, never take down the investigation
-        print(f"[arxiv] search failed for query={query!r}: {exc!r}")
+        logger.warning("search failed: %s", describe_error(exc))
         return []
 
     try:
@@ -113,5 +125,5 @@ async def search(query: str, limit: int = 5) -> list[NormalizedPaper]:
                 papers.append(paper)
         return papers[:limit]
     except Exception as exc:  # noqa: BLE001
-        print(f"[arxiv] failed to parse response for query={query!r}: {exc!r}")
+        logger.warning("could not parse the response: %s", type(exc).__name__)
         return []

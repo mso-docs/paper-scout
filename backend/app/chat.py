@@ -9,10 +9,18 @@ captured. This module's job is just to call the LLM and shape the
 response, without crashing the request if the LLM call itself fails.
 """
 
+import logging
+
 from app.llm import ai_error_message, answer_question
 from app.models import ChatRequest, ChatResponse
 
+logger = logging.getLogger("paper_scout.chat")
+
 _LLM_FAILURE_ANSWER = "Something went wrong answering this question."
+_TRUNCATED_WARNING = (
+    "This paper is longer than the local model's context window, so only its "
+    "first part was read. Raise OLLAMA_NUM_CTX in backend/.env to read more."
+)
 
 
 async def answer_chat_question(payload: ChatRequest) -> ChatResponse:
@@ -28,7 +36,7 @@ async def answer_chat_question(payload: ChatRequest) -> ChatResponse:
             page_metadata=payload.page_metadata.model_dump(by_alias=True),
         )
     except Exception as exc:  # noqa: BLE001 - a live demo shouldn't 500 on an LLM hiccup
-        print(f"[chat] answer_question failed: {type(exc).__name__}")
+        logger.warning("answer_question failed: %s", type(exc).__name__)
         return ChatResponse(
             answer=_LLM_FAILURE_ANSWER,
             grounded=False,
@@ -44,4 +52,7 @@ async def answer_chat_question(payload: ChatRequest) -> ChatResponse:
 
     answer = result.get("answer") or _LLM_FAILURE_ANSWER
     grounded = bool(result.get("grounded"))
-    return ChatResponse(answer=answer, grounded=grounded, warnings=[])
+    warnings = []
+    if result.get("truncated"):
+        warnings.append(_TRUNCATED_WARNING)
+    return ChatResponse(answer=answer, grounded=grounded, warnings=warnings)

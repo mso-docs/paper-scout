@@ -1,225 +1,136 @@
 # Paper Scout
 
-**Chat with Paper explains what’s inside the paper. Claim Investigator investigates what’s outside it.**
+Chat with Paper explains what is inside the paper. Claim Investigator checks what is outside it.
 
-Paper Scout is a browser-based research companion that helps researchers critically read papers without leaving the page — ask questions grounded in the paper you're reading, or investigate a highlighted claim against the wider literature.
+Paper Scout is a Chrome extension and a small Python backend that help you read research papers critically without leaving the page. You can ask a question about the HTML paper you are reading and get an answer drawn only from that paper, or highlight a claim and see which published work supports, contradicts, or qualifies it.
 
-Our project for AI Tinkerers Atlanta 2026.
+We built it in five hours at AI Tinkerers Atlanta in September 2026. It is a working prototype, not a finished product.
 
-**Installing Paper Scout? Start with [QUICKSTART.md](QUICKSTART.md)** for tester setup, Ruben's local backend setup, and the planned Chrome Web Store installation flow.
+- Project page: https://mso-docs.github.io/paper-scout/ (once GitHub Pages is enabled)
+- Demo video: https://www.youtube.com/watch?v=6dA8gCW3Khk
+- Hackathon entry: https://atlanta.aitinkerers.org/hackathons/h_pS99rSfunCc/entries/ht_2Jg-9I5IifE
 
-## The MVP
+![Paper Scout sidebar answering two questions about the Mixtral paper with a local model](docs/assets/sidebar-chat.png)
 
-Paper Scout has two modes.
+## What it does
 
-### Claim Investigator
+Claim Investigator starts from a highlight. Select a sentence in a paper, choose how much surrounding text to send (the highlight, its paragraph, or its section), and click Investigate claim, or right-click the selection and choose Scout this claim. The backend searches arXiv, Semantic Scholar, OpenAlex, and Hugging Face Papers, removes duplicates, and asks a language model to sort the results into supporting, contradicting, qualifying, and related evidence, each with a one-line reason and a link. The model may only discuss the papers the search returned, and an empty result says so instead of guessing.
 
-**Highlight a claim → “Investigate Claim” → agent researches → evidence appears in a browser sidebar.**
+Chat with Paper starts from a question. The sidebar reads the visible text of the current HTML page and the model answers from that text alone. Each answer is labeled either "Grounded in this paper" or "Not established by this paper", so an absent detail is reported as absent.
 
-1. Highlight a claim or passage in the paper you’re reading.
-2. Select **“Investigate Claim”** to start an investigation.
-3. Paper Scout captures the highlight plus a configurable amount of surrounding context (highlight only / paragraph / section) and generates targeted research queries.
-4. The agent searches scholarly sources, classifies results as supporting, contradicting, qualifying, or related, and returns a concise summary with sources in a browser sidebar.
+Both modes work on HTML papers, such as arXiv's HTML versions and abstract pages. PDFs are not supported yet.
 
-### Chat with Paper
+## Quick start (free, runs on your computer)
 
-**Open Paper Scout → ask a question about the paper → get a grounded answer.**
+The default setup uses [Ollama](https://ollama.com) for the language model, so you do not need a paid API key. The search providers are free as well.
 
-1. Open Paper Scout on a supported research paper (HTML page).
-2. Ask a question, e.g. “What are the main findings?” or “What methodology did the authors use?”
-3. Paper Scout retrieves the paper's content and answers using only that content, saying so if the answer isn't present rather than guessing.
+1. Install Ollama and pull a model:
 
-*PDF support is a stretch goal — the prototype targets HTML paper pages first.*
-
-## Why Paper Scout?
-
-Paper Scout lives where research happens—the browser. Researchers can investigate a claim or ask about the paper in context, with the paper and the answer side by side, without copying passages into a separate AI application.
-
-## MVP scope
-
-- Claim selection from highlighted text, with a configurable context range (highlight only / paragraph / section).
-- Context-aware research using the surrounding page.
-- Search across scholarly providers (see [`docs/integrations.md`](docs/integrations.md)), with results classified as supporting, contradicting, qualifying, or related.
-- Chat with Paper: grounded Q&A over the current paper's content (HTML pages; PDF is a stretch goal).
-- Concise results in a browser sidebar.
-
-Browser-accessible PDF support is a stretch goal if time and implementation complexity allow; it does not block the HTML MVP.
-
-## Status
-
-Steps 3–4 provide HTML claim capture and metadata in the toolbar popup. Steps 8, 14, and 15 add a shared Investigate / Chat with Paper sidebar wired to the implemented backend (`POST /v1/investigations`, `POST /v1/chat`). Open **Open sidebar / Chat with Paper** from the popup, save the backend connection, then capture a claim or ask a question without highlighting. Sidebar behavior is verified in Chromium; the live arXiv-to-backend request worked, but successful live AI verification awaits valid provider credentials (the previous Anthropic configuration returned 401). The Step 9 “Scout this claim” context-menu trigger is implemented. See [`docs/plan.md`](docs/plan.md) and [extension documentation](extension/README.md).
-
-## Getting started
-
-Install **Python 3.14**, then open a terminal in the `paper-scout` repository
-folder. The `.python-version` file records the shared Python version.
-
-Python packages are listed in [`requirements.txt`](requirements.txt). For
-development, install [`requirements-dev.txt`](requirements-dev.txt), which
-includes all of those packages plus testing and linting tools. You do not need
-to install both files separately. The `-r` option tells pip to read the package
-list from the file.
-
-### Install with pip
-
-Create a virtual environment (`.venv`) to keep this project's packages separate
-from other Python projects, then install the requirements:
-
-macOS / Linux:
-
-```sh
-python3.14 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
-python -m pip check
-```
-
-Windows PowerShell (activation is optional; these commands use the environment directly):
-
-```powershell
-py -3.14 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pip check
-```
-
-Select `.venv` as your editor's Python interpreter. If your Linux distribution
-packages `venv` separately, install its Python 3.14 venv package first.
-
-To install only the runtime packages, replace `requirements-dev.txt` with
-`requirements.txt` in the install command above.
-
-### Install with uv (optional)
-
-If you already use uv, you can use the same requirements files:
-
-```sh
-uv venv --python 3.14
-uv pip install -r requirements-dev.txt
-uv pip check
-```
-
-Use either the pip or uv setup. Both developers should use Python 3.14 and the
-committed requirements files; they do not need to use the same installer.
-
-### Configuration and dependency updates
-
-- [`requirements.txt`](requirements.txt): FastAPI, Uvicorn, HTTPX, Pydantic,
-  and python-dotenv, matching the agreed backend stack.
-- [`requirements-dev.txt`](requirements-dev.txt): includes runtime dependencies
-  plus pytest, pytest-asyncio, and Ruff. Use this file on both development machines.
-- For a runtime-only environment, install with `python -m pip install -r requirements.txt`.
-
-Copy `backend/.env.example` to `backend/.env` if it does not already exist, then
-fill in your own credentials. Never overwrite a configured `.env` or commit keys.
-Virtual environments and Python tool caches are ignored by Git.
-
-When either developer adds a package, add its exact version (`package==version`)
-to the appropriate requirements file and commit that change with the code that
-needs it. After pulling changes, rerun the install command and `python -m pip check`.
-Recreate `.venv` when packages are removed, because pip install does not uninstall
-obsolete packages. Avoid replacing these files with a global `pip freeze`.
-Direct dependencies are pinned; transitive dependencies are resolved by pip, so
-this is not a full lockfile guaranteeing identical dependency trees across machines.
-
-These files cover the agreed stack available in this checkout; add dependencies
-from Ruben's unmerged implementation when it is shared. Provider SDKs and PDF
-libraries are deferred until the implementation needs them. No backend entrypoint
-exists here yet, so server startup instructions will follow Ruben's implementation.
-The browser extension remains dependency-free JavaScript and needs no Python build.
-
-## Run the extension locally
-
-1. Open `chrome://extensions` in Chrome or Chromium 116+ and enable **Developer mode**.
-2. Click **Load unpacked** and select this repository's `extension/` directory (the folder containing `manifest.json`). No install, build, API keys, or backend is needed.
-3. Pin **Paper Scout** from the browser's extensions menu.
-4. Open an HTML paper page, highlight a claim, then click the Paper Scout toolbar icon. Capture runs automatically; **Capture current page** refreshes it.
-5. Choose **Highlight only**, **Paragraph** (default), or **Section** with the slider. Review the claim, context, fallback warnings, and page metadata. You can also capture page metadata without a selection.
-
-6. Click **Open sidebar / Chat with Paper**. In the sidebar’s Connection settings, save the backend URL (default `http://localhost:8787`) and accept host access. Use **Capture current selection → Investigate claim**, or switch to **Chat with Paper** and submit a question. Run the backend with valid AI credentials for answers.
-
-Captures stay in the popup until it closes. Capture and slider changes send nothing; the sidebar’s **Investigate claim** and **Ask paper** explicitly send to the configured backend. The legacy popup investigation client still uses the proposed `/v1/investigations` endpoint; use the sidebar with this repository’s backend. Connection settings persist locally. PDF capture and protected browser pages aren't supported in this preview. Try a paper's HTML or abstract page first.
-
-After editing extension files, click **Reload** on its card in `chrome://extensions`, then reopen the popup. For debugging, right-click the popup and choose **Inspect**, or check the extension card's **Errors** panel.
-
-Run `node --test extension/tests/*.test.cjs extension/tests/*.test.mjs` with Node.js 20+ for automated checks. See [verification instructions](docs/extension.md#verification) for a local test page and real-page smoke checks.
-
-## Running the backend locally
-
-1. If `backend/.env` does not exist, copy `backend/.env.example` to it. Choose `LLM_PROVIDER=openai` and set `OPENAI_API_KEY`, or choose `anthropic` and set `ANTHROPIC_API_KEY`. Optional search-provider keys are documented in the example. Edit an existing `.env` instead of overwriting it.
-2. With Docker:
+   ```sh
+   ollama pull llama3.2
    ```
+
+   `llama3.2` runs on most laptops. A larger model, such as `qwen3:8b` or `gemma3:12b`, may help with evidence classification if your computer can run it (quality needs evaluation); set `OLLAMA_MODEL` to match.
+
+2. Install Python 3.14, then set up the backend from the repository folder:
+
+   ```sh
+   python3.14 -m venv .venv
+   source .venv/bin/activate          # Windows: .\.venv\Scripts\activate
+   python -m pip install -r requirements.txt
+   cp backend/.env.example backend/.env
+   ```
+
+3. Start the backend:
+
+   ```sh
    cd backend
-   docker compose up --build
+   uvicorn app.main:app --port 8787
    ```
-3. Without Docker: set up the shared virtual environment from "Getting started" above (repo-root `.venv`, `requirements.txt`), then run the server from inside `backend/`:
-   ```
-   source .venv/bin/activate   # from the repo root; .\.venv\Scripts\activate on Windows
-   cd backend
-   uvicorn app.main:app --host 0.0.0.0 --port 8787 --reload
-   ```
-4. Check it's up: `curl http://localhost:8787/health` → `{"status":"ok","apiVersion":"1.0"}`. If `BACKEND_TOKEN` is set, send `Authorization: Bearer <your-backend-token>`. Health checks do not call the AI.
 
-## Testing with an OpenAI key
+   Check it at http://localhost:8787/health, which should return `{"status":"ok","apiVersion":"1.0"}`.
 
-Edit **`backend/.env`** (the root `.env` is not loaded by the backend):
+4. Load the extension. Open `chrome://extensions`, turn on Developer mode, click Load unpacked, and choose the `extension` folder (the one with `manifest.json`). Pin Paper Scout from the extensions menu.
 
-```dotenv
-LLM_PROVIDER=openai
-OPENAI_API_KEY=your-key-here
-OPENAI_MODEL=gpt-4.1-mini
-```
+5. Open an HTML paper, for example https://arxiv.org/html/2401.04088v1, click the Paper Scout icon, and choose Open sidebar / Chat with Paper. Under Connection settings, save `http://localhost:8787` and accept Chrome's permission prompt. Ask a question, or highlight a claim and click Capture current selection, then Investigate claim.
 
-The backend uses OpenAI's Responses API with JSON mode and validates the output.
-The default model supports this API; you can select another compatible model
-available to your project. See the [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart)
-and [structured output guidance](https://developers.openai.com/api/docs/guides/structured-outputs).
-Keep provider keys in the backend. The extension's backend token is separate.
-Restart the backend after changing `.env`; existing process environment variables
-take precedence. Anthropic remains supported with `LLM_PROVIDER=anthropic`.
+[QUICKSTART.md](QUICKSTART.md) covers testers who connect to someone else's backend, and the extension's own notes are in [extension/README.md](extension/README.md).
 
-From the repository root, run the live AI smoke test:
+## Configuration
+
+All settings live in `backend/.env`; [`backend/.env.example`](backend/.env.example) lists each one with a comment. The main choices are:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `LLM_PROVIDER` | `ollama` in the example | `ollama` (free, local), `openai`, or `anthropic`. If the line is missing, older setups keep using `anthropic`. |
+| `OLLAMA_MODEL` | `llama3.2` | Any model you have pulled. |
+| `OLLAMA_NUM_CTX` | `16384` | Context window in tokens. Long papers are trimmed to fit and the answer carries a warning saying so. |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | empty | Needed only for the paid providers. |
+| `SEMANTIC_SCHOLAR_API_KEY`, `OPENALEX_API_KEY`, `HUGGINGFACE_API_KEY` | empty | Optional free keys that raise search rate limits. Search works without them. |
+| `BACKEND_TOKEN` | empty | Optional shared secret the extension sends as `Authorization: Bearer <token>`. Set one if anyone else can reach the backend. |
+| `ALLOWED_ORIGINS` | Chrome extension pages | Pin the API to your copy of the extension with `chrome-extension://<id>`. |
+| `HOST`, `PORT` | `127.0.0.1`, `8787` | Where the backend listens. |
+
+Restart the backend after editing `.env`. Variables already set in your shell take precedence over the file.
+
+### Docker
 
 ```sh
-source .venv/bin/activate
 cd backend
-python -m app.smoke_ai
+docker compose up --build
 ```
 
-This makes **three billable AI requests** using synthetic paper text: an answer
-present in the paper, a question whose answer is absent, and evidence
-classification with a supplied source. It exits unsuccessfully if a check fails.
-It does not need a running server or search-provider keys. These are basic smoke
-checks, not an evaluation of scientific reliability.
+Compose publishes the backend on `127.0.0.1:8787` only and points it at Ollama on your computer through `host.docker.internal`. Docker Desktop on macOS and Windows reaches a local Ollama without extra setup. On Linux, running the backend without Docker is simpler, because Ollama normally listens only on loopback.
 
-Then start the backend on port 8787 as above, load/reload `extension/` in
-`chrome://extensions`, and open an HTML paper. In the sidebar, save
-`http://localhost:8787` as the backend URL and accept the host permission prompt.
-Leave custom AI overrides disabled. Ask about an explicitly stated finding,
-then about something absent from the page. Highlight a claim and investigate it;
-check the evidence links and explanations against the actual sources. Search
-provider availability can affect investigation results independently of the AI.
+### Paid providers
 
-The existing automated live browser check expects a backend on **8788**:
+To use OpenAI instead, set `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, and optionally `OPENAI_MODEL` (default `gpt-4.1-mini`). The backend calls the Responses API in JSON mode and validates the output. Anthropic works the same way with `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`. Keys stay in the backend; the extension never sees them.
 
-```sh
-# Terminal 1, from backend/:
-uvicorn app.main:app --host 127.0.0.1 --port 8788
-# Terminal 2, from the repository root:
-node extension/tests/sidebar-smoke.mjs --real-backend
-```
+## Privacy and security
 
-For offline regression tests (no paid requests), from the repository root:
+Paper text, highlights, and questions go only to the backend you configure, and from there to the language model it uses. With Ollama, nothing leaves your computer except the search queries sent to the four scholarly indexes. The backend listens on `127.0.0.1` by default, answers browser requests only from extension pages (ordinary websites get no CORS access), compares the optional backend token in constant time, rejects oversized requests before any search or model call, and keeps search text and API keys out of its logs. Provider error details are replaced with short, actionable messages.
+
+The extension asks for host access only to the backend you save, keeps keys in session storage unless you choose to remember them, renders every response as plain text, and drops evidence links that are not ordinary `http` or `https` URLs.
+
+## Development
+
+Install the development tools and run the offline tests, which make no network or model calls:
 
 ```sh
-PYTHONPATH=backend .venv/bin/python -m pytest backend/tests -q
+python -m pip install -r requirements-dev.txt
+PYTHONPATH=backend python -m pytest backend/tests -q
+ruff check backend
 node --test extension/tests/*.test.cjs extension/tests/*.test.mjs
 ```
 
-AI errors distinguish missing/invalid keys, model access, rate/quota limits,
-network failures, incomplete/refused responses, and malformed answers. Inspect
-`warnings` in API responses; HTTP 200 alone does not prove the AI succeeded.
+The Chromium checks drive the real extension against local API doubles (Node 22+ and a recent Chromium; set `CHROMIUM` to its path):
+
+```sh
+node extension/tests/browser-smoke.mjs
+node extension/tests/sidebar-smoke.mjs
+```
+
+To check a live model end to end, start the backend and run `python -m app.smoke_ai` from `backend/`. It sends three requests to the configured provider (free with Ollama, billed with OpenAI or Anthropic) covering a grounded answer, an absent detail, and evidence classification.
+
+Design notes are in [`docs/plan.md`](docs/plan.md), [`docs/business-logic.md`](docs/business-logic.md), and [`docs/integrations.md`](docs/integrations.md). The API contract between the extension and the backend is [`extension/BACKEND_HANDOFF.md`](extension/BACKEND_HANDOFF.md).
+
+## Project layout
+
+```
+paper-scout/
+├── backend/            FastAPI service: search providers, model calls, API
+│   ├── app/
+│   └── tests/
+├── extension/          Chrome extension (Manifest V3, no build step)
+│   └── tests/
+├── docs/               Design notes and the GitHub Pages site (index.html)
+├── requirements.txt    Runtime dependencies
+└── requirements-dev.txt
+```
+
+## Credits
+
+Paper Scout was built by Mackenzie O'Brien ([Mac Labs AI](https://github.com/mso-docs)) and Ruben Arevalo ([@DevRubenArevalo](https://github.com/DevRubenArevalo), [Hugging Face](https://huggingface.co/DevRubenArevalo)) at AI Tinkerers Atlanta 2026. Ruben built the backend: the search providers, rate limiting, the investigation and chat API, and the Docker setup. Mackenzie built the Chrome extension, OpenAI support, the tests, and the documentation. We wrote the plan, the business logic, and the API contract together.
 
 ## License
 

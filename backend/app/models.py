@@ -14,16 +14,25 @@ is camelCase as required.
 
 from pydantic import BaseModel, ConfigDict, Field
 
+# Upper bounds on request fields. They sit above the extension's own limits
+# (8,000-character highlights, 24,000-character context, 200,000-character
+# pages) so normal captures always fit, while oversized or hostile requests
+# are rejected with 422 before any search or AI call is made.
+MAX_HIGHLIGHT = 10_000
+MAX_CONTEXT = 50_000
+MAX_PAGE_CONTENT = 250_000
+MAX_QUESTION = 10_000
+
 
 class PageMetadata(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    title: str | None = None
-    url: str
-    abstract: str | None = None
-    doi: str | None = None
-    arxiv_id: str | None = Field(default=None, alias="arxivId")
-    authors: list[str] = []
+    title: str | None = Field(default=None, max_length=1000)
+    url: str = Field(max_length=4000)
+    abstract: str | None = Field(default=None, max_length=20_000)
+    doi: str | None = Field(default=None, max_length=500)
+    arxiv_id: str | None = Field(default=None, alias="arxivId", max_length=100)
+    authors: list[str] = Field(default=[], max_length=200)
 
 
 class CaptureInfo(BaseModel):
@@ -52,9 +61,9 @@ class InvestigationRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     schema_version: str = Field(alias="schemaVersion")
-    highlight: str
+    highlight: str = Field(min_length=1, max_length=MAX_HIGHLIGHT)
     context_range: str = Field(alias="contextRange")
-    context: str
+    context: str = Field(max_length=MAX_CONTEXT)
     page_metadata: PageMetadata = Field(alias="pageMetadata")
     capture: CaptureInfo
     ai: CustomAI | None = None
@@ -83,8 +92,8 @@ class ChatRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     schema_version: str = Field(alias="schemaVersion")
-    question: str
-    page_content: str = Field(alias="pageContent")
+    question: str = Field(min_length=1, max_length=MAX_QUESTION)
+    page_content: str = Field(alias="pageContent", max_length=MAX_PAGE_CONTENT)
     page_metadata: PageMetadata = Field(alias="pageMetadata")
     ai: CustomAI | None = None
 

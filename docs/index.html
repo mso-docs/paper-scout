@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Scout: check the claim, not just the paper</title>
+<meta name="description" content="Paper Scout is a Chrome extension that answers questions from the paper you are reading and checks highlighted claims against published research. Free and local with Ollama.">
+<link rel="icon" href="assets/icon128.png">
+<style>
+:root {
+  --paper: #fbfaf5; --ink: #18332e; --muted: #4c5f58; --green: #21614e; --green-dark: #174a3b;
+  --amber: #bd7419; --amber-text: #94560c; --highlight: #ffe58a; --rule: #d9e3dc; --card: #ffffff; --red: #923426;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; color: var(--ink); font: 17px/1.6 var(--sans);
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--rule) 1px, transparent 1px);
+  background-size: 100% 32px; }
+a { color: var(--green); text-underline-offset: 3px; }
+a:hover { color: var(--green-dark); }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; border-radius: 4px; }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: #fff; padding: 8px 14px; z-index: 10; }
+.skip:focus { left: 8px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+.margin-line { border-left: 2px solid #e8b4a6; padding-left: 28px; }
+header.top { padding: 18px 0; }
+header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 22px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.brand img { width: 34px; height: 34px; }
+nav.links a { margin-left: 18px; font-size: 15px; }
+.tag { display: inline-block; font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--green);
+  border: 1.5px solid var(--green); padding: 6px 9px; border-radius: 3px; background: var(--paper); }
+.hero { padding: 40px 0 56px; display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; }
+h1, h2, h3 { font-family: var(--serif); line-height: 1.2; }
+h1 { font-size: clamp(38px, 5.4vw, 60px); margin: 18px 0 18px; letter-spacing: -.01em; }
+mark { background: linear-gradient(transparent 18%, var(--highlight) 18%, var(--highlight) 88%, transparent 88%); color: inherit; padding: 0 3px; }
+.lede { font-size: 19px; color: var(--muted); max-width: 34em; }
+.buttons { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
+.btn { display: inline-block; padding: 12px 18px; border-radius: 8px; font-weight: 650; text-decoration: none; background: var(--green); color: #fff; }
+.btn:hover { background: var(--green-dark); color: #fff; }
+.btn.ghost { background: var(--card); color: var(--green); border: 1.5px solid var(--green); }
+.shot { margin: 0; background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 10px; box-shadow: 0 18px 40px -22px rgba(24,51,46,.45); transform: rotate(1.2deg); }
+.shot img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.shot figcaption { font: 13px/1.4 var(--mono); color: var(--muted); padding: 10px 4px 2px; }
+section { padding: 56px 0; }
+h2 { font-size: 34px; margin: 10px 0 14px; }
+.section-intro { color: var(--muted); max-width: 40em; margin-bottom: 28px; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 26px; position: relative; }
+.card h3 { font-size: 24px; margin: 8px 0 8px; }
+.card p { margin: 0 0 12px; }
+.card.investigate { border-top: 5px solid var(--amber); }
+.card.chat { border-top: 5px solid var(--green); }
+.buckets { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; margin: 14px 0 0; }
+.buckets li { font: 600 13px/1 var(--mono); padding: 7px 10px; border-radius: 999px; border: 1px solid var(--rule); background: var(--paper); }
+.steps { counter-reset: step; list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.steps li { counter-increment: step; background: var(--card); border: 1px dashed #a7bdb1; border-radius: 10px; padding: 18px; }
+.steps li::before { content: "0" counter(step); display: block; font: 700 14px/1 var(--mono); color: var(--amber-text); margin-bottom: 10px; }
+.steps strong { display: block; font-family: var(--serif); font-size: 19px; margin-bottom: 4px; }
+.setup { display: grid; grid-template-columns: 1.2fr .8fr; gap: 28px; align-items: start; }
+ol.install { padding-left: 22px; margin: 0; }
+ol.install > li { margin-bottom: 18px; padding-left: 6px; }
+pre { background: #10261f; color: #e7f1ec; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 14px/1.55 var(--mono); margin: 10px 0 0; }
+code { font-family: var(--mono); font-size: .9em; }
+p code, li code { background: #e9f0eb; padding: 1px 5px; border-radius: 4px; }
+pre code { background: none; padding: 0; font-size: inherit; }
+.note { background: #fff7e6; border: 1px solid #efd3a3; border-radius: 10px; padding: 18px 20px; }
+.note h3 { margin-top: 0; font-size: 20px; }
+.note ul { padding-left: 20px; margin: 0 0 18px; }
+.artifacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; list-style: none; padding: 0; }
+.artifacts a { display: block; height: 100%; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 18px; text-decoration: none; color: var(--ink); }
+.artifacts a:hover { border-color: var(--green); }
+.artifacts .label { font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--amber-text); }
+.artifacts strong { display: block; font-family: var(--serif); font-size: 20px; margin: 8px 0 4px; color: var(--green); }
+.artifacts span.desc { color: var(--muted); font-size: 15px; }
+.credits { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.credits .card h3 { margin-top: 0; }
+footer { padding: 40px 0 60px; color: var(--muted); font-size: 15px; border-top: 1px solid var(--rule); }
+@media (max-width: 860px) {
+  .hero, .modes, .setup, .credits { grid-template-columns: 1fr; }
+  .steps, .artifacts { grid-template-columns: 1fr 1fr; }
+  .shot { transform: none; max-width: 420px; }
+  .margin-line { padding-left: 16px; }
+}
+@media (max-width: 520px) { .steps, .artifacts { grid-template-columns: 1fr; } nav.links a { margin: 0 14px 0 0; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .shot { transform: none; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#main"><img src="assets/icon128.png" alt="">Paper Scout</a>
+    <nav class="links" aria-label="Page sections">
+      <a href="#modes">What it does</a><a href="#setup">Set up</a><a href="#artifacts">Links</a><a href="#credits">Credits</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap margin-line">
+    <div class="hero">
+      <div>
+        <span class="tag">Field notes for reading research</span>
+        <h1>Highlight a claim. <mark>See what the literature says.</mark></h1>
+        <p class="lede">Paper Scout is a Chrome extension that sits beside the paper you are reading. Ask it a question and it answers from that paper alone, or highlight a sentence and it checks the claim against arXiv, Semantic Scholar, OpenAlex, and Hugging Face Papers.</p>
+        <div class="buttons">
+          <a class="btn" href="#setup">Set it up free</a>
+          <a class="btn ghost" href="https://www.youtube.com/watch?v=6dA8gCW3Khk">Watch the demo</a>
+          <a class="btn ghost" href="https://github.com/mso-docs/paper-scout">View on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="assets/sidebar-chat.png" width="540" height="1024" alt="The Paper Scout sidebar on the Mixtral of Experts paper. One answer, labeled grounded in this paper, says Mixtral selects two experts per token. A second, labeled not established by this paper, says the paper does not name the training GPU cluster.">
+        <figcaption>Two real answers from a 1.5B local model on the Mixtral paper. The second detail is not in the paper, and Paper Scout says so.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <section id="modes">
+    <div class="wrap margin-line">
+      <span class="tag">Two modes</span>
+      <h2>Inside the paper, and outside it</h2>
+      <p class="section-intro">Chat with Paper explains what is inside the paper. Claim Investigator checks what is outside it. Both work on HTML papers, such as arXiv's HTML versions and abstract pages.</p>
+      <div class="modes">
+        <article class="card investigate">
+          <span class="tag">Claim Investigator</span>
+          <h3>Is this claim backed up?</h3>
+          <p>Highlight a sentence, choose how much context to send (the highlight, its paragraph, or its section), and click Investigate claim. You can also right-click the selection and choose Scout this claim.</p>
+          <p>Paper Scout searches four scholarly indexes, removes duplicates, and sorts what it finds, with a one-line reason and a link for each paper. The model may discuss only papers the search returned, and an empty result says so rather than guessing.</p>
+          <ul class="buckets" aria-label="Evidence categories">
+            <li>Supporting</li><li>Contradicting</li><li>Qualifying</li><li>Related</li>
+          </ul>
+        </article>
+        <article class="card chat">
+          <span class="tag">Chat with Paper</span>
+          <h3>What does this paper actually say?</h3>
+          <p>Ask a question in the sidebar. Paper Scout reads the visible text of the page, leaving out menus, forms, and hidden content, and answers from that text alone.</p>
+          <p>Every answer carries a label, either "Grounded in this paper" or "Not established by this paper", so a detail the authors never wrote down is reported as missing instead of invented.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap margin-line">
+      <span class="tag">How a check runs</span>
+      <h2>From highlight to evidence</h2>
+      <ol class="steps">
+        <li><strong>Capture</strong>The extension reads your selection and its surrounding text, plus the title, DOI, or arXiv ID.</li>
+        <li><strong>Search</strong>The backend queries arXiv, Semantic Scholar, OpenAlex, and Hugging Face Papers within each one's rate limits.</li>
+        <li><strong>Sort</strong>A language model sorts the candidates into four kinds of evidence, using their abstracts.</li>
+        <li><strong>Read</strong>The sidebar shows the summary and linked sources next to the paper.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="setup">
+    <div class="wrap margin-line">
+      <span class="tag">Set up</span>
+      <h2>Run it on your own computer, free</h2>
+      <p class="section-intro">The default setup uses <a href="https://ollama.com">Ollama</a> for the model, so you need no paid API key, and the search providers are free too. Setup takes about ten minutes.</p>
+      <div class="setup">
+        <ol class="install">
+          <li>Install Ollama and pull a model. Consider a larger model if your computer can run it; evidence quality needs evaluation.
+<pre><code>ollama pull llama3.2</code></pre></li>
+          <li>Get the code and install the backend with Python 3.14.
+<pre><code>git clone https://github.com/mso-docs/paper-scout
+cd paper-scout
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp backend/.env.example backend/.env</code></pre></li>
+          <li>Start the backend, then open <code>http://localhost:8787/health</code> to check it.
+<pre><code>cd backend
+uvicorn app.main:app --port 8787</code></pre></li>
+          <li>In Chrome, open <code>chrome://extensions</code>, turn on Developer mode, click Load unpacked, and choose the <code>extension</code> folder.</li>
+          <li>Open an HTML paper, click the Paper Scout icon, then Open sidebar. Under Connection settings, save <code>http://localhost:8787</code> and accept Chrome's prompt.</li>
+        </ol>
+        <aside class="note" aria-label="Other ways to run it">
+          <h3>Other ways to run it</h3>
+          <ul>
+            <li>Docker: run <code>docker compose up --build</code> in <code>backend/</code>. It publishes the API on 127.0.0.1 only.</li>
+            <li>OpenAI or Anthropic: set <code>LLM_PROVIDER</code> and your own key in <code>backend/.env</code>. These are billed by the provider.</li>
+            <li>Testers can connect to someone else's backend with a URL and an optional token. See the <a href="https://github.com/mso-docs/paper-scout/blob/main/QUICKSTART.md">quickstart</a>.</li>
+          </ul>
+          <h3>What stays private</h3>
+          <p>With Ollama, paper text and questions never leave your computer. Only search queries go to the scholarly indexes. The backend listens on 127.0.0.1 and accepts browser requests only from extension pages.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section id="artifacts">
+    <div class="wrap margin-line">
+      <span class="tag">Links</span>
+      <h2>Everything from the project</h2>
+      <ul class="artifacts">
+        <li><a href="https://github.com/mso-docs/paper-scout"><span class="label">Code</span><strong>GitHub repository</strong><span class="desc">Extension, backend, tests, and setup notes.</span></a></li>
+        <li><a href="https://www.youtube.com/watch?v=6dA8gCW3Khk"><span class="label">Video</span><strong>Hackathon demo</strong><span class="desc">The walkthrough recorded for AI Tinkerers Atlanta 2026.</span></a></li>
+        <li><a href="https://atlanta.aitinkerers.org/hackathons/h_pS99rSfunCc/entries/ht_2Jg-9I5IifE"><span class="label">Write-up</span><strong>Hackathon entry</strong><span class="desc">Our submission page at AI Tinkerers Atlanta.</span></a></li>
+        <li><a href="https://github.com/mso-docs/paper-scout/blob/main/QUICKSTART.md"><span class="label">Guide</span><strong>Quickstart</strong><span class="desc">Setup for testers and for running your own backend.</span></a></li>
+        <li><a href="https://github.com/mso-docs/paper-scout/blob/main/docs/plan.md"><span class="label">Design</span><strong>Plan and business logic</strong><span class="desc">How the two modes were scoped in five hours.</span></a></li>
+        <li><a href="https://github.com/mso-docs/paper-scout/releases"><span class="label">Downloads</span><strong>Releases</strong><span class="desc">No packaged releases yet; install from source.</span></a></li>
+        <li><a href="https://github.com/mso-docs/paper-scout/blob/main/docs/chrome-web-store-listing.md"><span class="label">Store preparation</span><strong>Chrome Web Store draft</strong><span class="desc">Listing copy and release checklist. Not published.</span></a></li>
+        <li><a href="https://github.com/mso-docs/paper-scout/blob/main/CHANGELOG.md"><span class="label">History</span><strong>Changelog</strong><span class="desc">What changed since the hackathon build.</span></a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="credits">
+    <div class="wrap margin-line">
+      <span class="tag">Credits</span>
+      <h2>Built in five hours by two people</h2>
+      <p class="section-intro">Paper Scout started at AI Tinkerers Atlanta on September 12, 2026. It is a working prototype, and we have kept improving it since.</p>
+      <div class="credits">
+        <article class="card">
+          <h3>Mackenzie O'Brien</h3>
+          <p>Mac Labs AI. Built the Chrome extension, OpenAI support, the tests, and the documentation.</p>
+          <p><a href="https://github.com/mso-docs">github.com/mso-docs</a></p>
+        </article>
+        <article class="card">
+          <h3>Ruben Arevalo</h3>
+          <p>Built the backend: the search providers, rate limiting, the investigation and chat API, and the Docker setup.</p>
+          <p><a href="https://github.com/DevRubenArevalo">github.com/DevRubenArevalo</a> · <a href="https://huggingface.co/DevRubenArevalo">Hugging Face</a></p>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">Paper Scout is MIT licensed. Mackenzie O'Brien, Mac Labs AI, and Ruben Arevalo.</div>
+</footer>
+</body>
+</html>

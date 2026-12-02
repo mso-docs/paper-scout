@@ -48,7 +48,7 @@
           <label class="check"><input id="ai-enabled" type="checkbox"> Use my own AI server/model</label>
           <p class="hint">Leave off to use the backend's AI configuration. When on, your AI URL, model, and key are sent to the selected backend with each investigation. That backend must support custom AI settings.</p>
           <div id="ai-fields" hidden>
-            <label for="ai-url">AI server base URL (OpenAI-compatible API)</label><input id="ai-url" type="url" placeholder="https://your-ai-server.example/v1" autocomplete="off">
+            <label for="ai-url">AI server base URL (OpenAI-compatible API)</label><input id="ai-url" type="url" placeholder="https://models.example/v1" autocomplete="off">
             <label for="ai-model">Model name</label><input id="ai-model" type="text" maxlength="200" placeholder="Model identifier on your server" autocomplete="off">
             <label for="ai-key">AI API key (optional for local servers)</label><input id="ai-key" type="password" autocomplete="off" maxlength="4096">
             <p class="hint">This URL is reached by the backend. For Docker, localhost refers to the container; use the host address Ruben configures. Local AI servers may use HTTP; use HTTPS for remote servers.</p>

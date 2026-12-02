@@ -91,6 +91,7 @@ function evidenceResults(data) {
     for (const item of data[category]) {
       const article = add(container, "article", "", "evidence-item");
       const link = add(article, "a", item.title); link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+      add(link, "span", " (opens in a new tab)", "visually-hidden");
       add(article, "p", item.explanation);
     }
   }
@@ -155,6 +156,11 @@ $("investigate").addEventListener("click", async () => {
   finally { busy = false; if (controller === requestController) controller = null; updateActions(); }
 });
 window.addEventListener("pagehide", () => controller?.abort());
+// Registered before the first capture finishes so an early click is not lost.
+$("open-sidebar").addEventListener("click", () => {
+  if (!Number.isInteger(originTabId)) return message("status", "Wait for the page capture to finish, or open Paper Scout on an HTML paper.", true);
+  chrome.sidePanel.open({ tabId: originTabId }).then(() => window.close()).catch(error => message("status", error.message, true));
+});
 
 try {
   connection = await loadSettings();
@@ -163,7 +169,3 @@ try {
 } catch { message("settings-status", "Couldn't load settings. Reload the extension and try again.", true); }
 await capturePage();
 
-$("open-sidebar").addEventListener("click", () => {
-  if (!Number.isInteger(originTabId)) return message("status", "Open Paper Scout on an HTML paper first.", true);
-  chrome.sidePanel.open({ tabId: originTabId }).then(() => window.close()).catch(error => message("status", error.message, true));
-});

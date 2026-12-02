@@ -10,25 +10,28 @@ extension/BACKEND_HANDOFF.md:
         -> concurrent provider search (arXiv, Semantic Scholar, OpenAlex,
            Hugging Face)
         -> dedupe candidates
-        -> classify_evidence via Claude
+        -> classify_evidence via the configured model
         -> InvestigationResponse (status/summary/supports/contradicts/
            qualifies/related/warnings)
 
 MVP simplification (documented, not accidental): rather than generating
 separate support/contradiction/qualification/related-work queries per
 docs/business-logic.md section 3, this uses the highlighted text itself as
-a single query across all providers. Claude still does the actual
+a single query across all providers. The model still does the actual
 supporting/contradicting/qualifying classification once results come back,
 which is where the accuracy matters most.
 """
 
 import asyncio
+import logging
 import re
 
 from app.llm import ai_error_message, classify_evidence
 from app.models import EvidenceItem, InvestigationRequest, InvestigationResponse
 from app.providers import arxiv, huggingface, openalex, semantic_scholar
 from app.providers.base import NormalizedPaper
+
+logger = logging.getLogger("paper_scout.investigate")
 
 # Cap how many candidates we hand to the LLM — keeps prompt size, cost, and
 # latency bounded even if every provider returns a full page of results.
@@ -120,7 +123,7 @@ async def run_investigation(payload: InvestigationRequest) -> InvestigationRespo
             claim=payload.highlight, context=payload.context, candidates=candidates
         )
     except Exception as exc:  # noqa: BLE001 - a live demo shouldn't 500 on an LLM hiccup
-        print(f"[investigate] classify_evidence failed: {type(exc).__name__}")
+        logger.warning("classify_evidence failed: %s", type(exc).__name__)
         llm_result = {
             "summary": _LLM_FAILURE_SUMMARY,
             "supporting": [],

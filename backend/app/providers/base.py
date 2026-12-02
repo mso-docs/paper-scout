@@ -7,7 +7,21 @@ provider-specific payloads. See docs/integrations.md, "Normalized Paper
 Model".
 """
 
+import httpx
 from pydantic import BaseModel
+
+
+def describe_error(exc: Exception) -> str:
+    """Summarize a provider failure for logs without the request URL.
+
+    httpx error messages include the full URL, and OpenAlex receives its API
+    key as a query parameter, so logging `repr(exc)` could leak the key.
+    Search text is also left out of logs because it comes from the paper the
+    user is reading.
+    """
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code}"
+    return type(exc).__name__
 
 
 class NormalizedPaper(BaseModel):

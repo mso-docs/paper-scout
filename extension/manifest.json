@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Paper Scout",
   "description": "Capture highlighted research claims with surrounding context and connect to your Paper Scout backend.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "permissions": [
     "activeTab",
     "scripting",

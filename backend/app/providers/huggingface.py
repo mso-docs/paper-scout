@@ -6,13 +6,17 @@ Hugging Face's papers search endpoint; HF papers are themselves indexed
 arXiv preprints, so the HF paper id doubles as the arxiv_id.
 """
 
+import logging
+
 import httpx
 
 from app.config import settings
-from app.providers.base import NormalizedPaper
+from app.providers.base import NormalizedPaper, describe_error
 from app.throttle import throttle
 
 HUGGINGFACE_API_URL = "https://huggingface.co/api/papers/search"
+
+logger = logging.getLogger("paper_scout.providers.huggingface")
 
 
 def _parse_paper(item: dict) -> NormalizedPaper | None:
@@ -75,7 +79,7 @@ async def search(query: str, limit: int = 5) -> list[NormalizedPaper]:
             response.raise_for_status()
             payload = response.json()
     except Exception as exc:  # noqa: BLE001 - fail soft, never take down the investigation
-        print(f"[huggingface] search failed for query={query!r}: {exc!r}")
+        logger.warning("search failed: %s", describe_error(exc))
         return []
 
     try:
@@ -87,5 +91,5 @@ async def search(query: str, limit: int = 5) -> list[NormalizedPaper]:
                 papers.append(paper)
         return papers[:limit]
     except Exception as exc:  # noqa: BLE001
-        print(f"[huggingface] failed to parse response for query={query!r}: {exc!r}")
+        logger.warning("could not parse the response: %s", type(exc).__name__)
         return []

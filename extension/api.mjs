@@ -32,7 +32,9 @@ export function validateInvestigation(data) {
 }
 
 // Called only from extension UI, never from a page/content-script message.
-export async function requestApi(path, { settings, secrets }, { payload, signal, timeoutMs = 60000 } = {}) {
+// Local models (Ollama) can take minutes on a long paper, so POSTs wait longer.
+export const GET_TIMEOUT_MS = 60000, POST_TIMEOUT_MS = 180000;
+export async function requestApi(path, { settings, secrets }, { payload, signal, timeoutMs = payload ? POST_TIMEOUT_MS : GET_TIMEOUT_MS } = {}) {
   const base = serverUrl(settings.backendUrl);
   if (!await chrome.permissions.contains({ origins: [hostPattern(base)] })) throw new Error("Open Settings and save the connection to allow access to this backend.");
   const controller = new AbortController();

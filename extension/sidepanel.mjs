@@ -106,7 +106,7 @@ async function investigate(signal) {
     for (const item of data[key]) {
       const article = add(container, 'article', '', 'card'); const url = safeSourceUrl(item.url);
       const title = add(article, url ? 'a' : 'strong', item.title);
-      if (url) { title.href = url; title.target = '_blank'; title.rel = 'noopener noreferrer'; }
+      if (url) { title.href = url; title.target = '_blank'; title.rel = 'noopener noreferrer'; add(title, 'span', ' (opens in a new tab)', 'visually-hidden'); }
       add(article, 'p', item.explanation);
     }
   }

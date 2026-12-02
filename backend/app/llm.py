@@ -1,7 +1,8 @@
 """Provider-selected AI calls for evidence classification and grounded paper Q&A.
 
-Uses raw HTTPX requests to OpenAI Responses or Anthropic Messages. Provider
-errors and malformed output become safe, actionable warnings at the API boundary.
+Uses raw HTTPX requests to OpenAI Responses, Anthropic Messages, or a local
+Ollama server (free, no API key). Provider errors and malformed output become
+safe, actionable warnings at the API boundary.
 """
 
 import json
@@ -23,6 +24,14 @@ OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses"
 _REQUEST_TIMEOUT_S = 60.0
 
 _MAX_TOKENS = 2048
+
+PROVIDERS = {"openai": "OpenAI", "anthropic": "Anthropic", "ollama": "Ollama"}
+
+# Rough characters-per-token ratio used to keep paper text inside a local
+# model's context window. Deliberately conservative for scientific text.
+_CHARS_PER_TOKEN = 3
+# Tokens kept free for the instructions, metadata, and the model's answer.
+_RESERVED_TOKENS = 1500 + _MAX_TOKENS
 
 _NO_CANDIDATES_RESULT: dict = {
     "summary": "No candidate papers were found to evaluate.",
@@ -123,22 +132,77 @@ async def _call_openai(system: str, user_message: str) -> str:
     return "".join(parts)
 
 
+async def _call_ollama(system: str, user_message: str) -> str:
+    """POST a single, non-streaming chat request to a local Ollama server.
+
+    `format: "json"` makes Ollama constrain the output to valid JSON, which
+    `_parse_result` then validates against the expected shape.
+    """
+    await throttle("ollama")
+    async with httpx.AsyncClient(timeout=settings.ollama_timeout_s) as client:
+        response = await client.post(
+            f"{settings.ollama_url}/api/chat",
+            json={
+                "model": settings.ollama_model,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user_message},
+                ],
+                "stream": False,
+                "format": "json",
+                "options": {
+                    "num_ctx": settings.ollama_num_ctx,
+                    "num_predict": _MAX_TOKENS,
+                    "temperature": 0.2,
+                },
+            },
+        )
+        response.raise_for_status()
+        data = response.json()
+    if data.get("done_reason") == "length":
+        raise AIError(
+            "Ollama stopped before finishing the answer. Raise OLLAMA_NUM_CTX "
+            "or try a shorter question or paper."
+        )
+    return (data.get("message") or {}).get("content", "")
+
+
+def ollama_content_budget() -> int:
+    """Characters of paper text that fit in the configured Ollama context."""
+    return max(4000, (settings.ollama_num_ctx - _RESERVED_TOKENS) * _CHARS_PER_TOKEN)
+
+
 async def _call_model(system: str, user_message: str) -> str:
     provider = settings.llm_provider
-    if provider not in {"openai", "anthropic"}:
-        raise AIError("Set LLM_PROVIDER to openai or anthropic in backend/.env.")
-    label = "OpenAI" if provider == "openai" else "Anthropic"
-    key = getattr(settings, f"{provider}_api_key")
-    if not key or not key.strip():
+    if provider not in PROVIDERS:
         raise AIError(
-            f"Set {provider.upper()}_API_KEY in backend/.env and restart the backend."
+            "Set LLM_PROVIDER to ollama, openai, or anthropic in backend/.env."
         )
+    label = PROVIDERS[provider]
+    if provider != "ollama":
+        key = getattr(settings, f"{provider}_api_key")
+        if not key or not key.strip():
+            raise AIError(
+                f"Set {provider.upper()}_API_KEY in backend/.env and restart the backend."
+            )
     try:
+        if provider == "ollama":
+            return await _call_ollama(system, user_message)
         if provider == "openai":
             return await _call_openai(system, user_message)
         return await _call_claude(system, user_message)
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
+        if provider == "ollama" and status == 404:
+            raise AIError(
+                f"Ollama does not have the model {settings.ollama_model!r}. Run "
+                f"`ollama pull {settings.ollama_model}` or change OLLAMA_MODEL."
+            ) from None
+        if provider == "ollama" and status == 403:
+            raise AIError(
+                "Ollama refused the request. Leave OLLAMA_ORIGINS unset for the "
+                "backend, or check what is listening on OLLAMA_URL."
+            ) from None
         messages = {
             401: "rejected the API key. Check the key in backend/.env and restart the backend.",
             403: "denied access. Check your project permissions and model access.",
@@ -153,6 +217,11 @@ async def _call_model(system: str, user_message: str) -> str:
             f"{label} timed out. Try again or use a shorter paper."
         ) from None
     except httpx.RequestError:
+        if provider == "ollama":
+            raise AIError(
+                "Could not connect to Ollama. Start Ollama (`ollama serve` or the "
+                "desktop app) and check OLLAMA_URL in backend/.env."
+            ) from None
         raise AIError(
             f"Could not connect to {label}. Check the backend network."
         ) from None
@@ -310,18 +379,18 @@ async def answer_question(
 
     Implements "Chat with Paper Business Logic" sections 3-5: the question
     is answered using only `page_content` (the extracted text of the
-    current paper); if the answer isn't present, Claude is instructed to say
+    current paper); if the answer isn't present, the model is instructed to say
     so explicitly rather than guess. Returns a dict: `{"answer": str,
-    "grounded": bool}`, where `grounded` is False whenever Claude could not
+    "grounded": bool}`, where `grounded` is False whenever the model could not
     answer from the paper's content.
 
-    NOTE on context size: per the plan's MVP decision, `page_content` is
-    passed through in full rather than chunked/truncated here. Very long
-    papers could approach the model's context window along with the system
-    prompt and `max_tokens`; if that becomes a real problem, chunking/
-    retrieval (business-logic.md "Chat with Paper" §4, "Retrieve Relevant
-    Paper Context") would need to be implemented upstream of this function,
-    not inside it.
+    NOTE on context size: hosted providers receive `page_content` in full.
+    Local Ollama models have much smaller context windows, and Ollama drops
+    the *start* of an oversized prompt, which would remove the instructions.
+    For Ollama the paper text is therefore cut to fit OLLAMA_NUM_CTX and the
+    result carries `truncated: True` so the API can warn the reader.
+    Chunking/retrieval (business-logic.md "Chat with Paper" §4) remains
+    future work.
 
     Invalid output raises AIError for the orchestration layer to display.
     """
@@ -349,6 +418,13 @@ async def answer_question(
         "and true whenever your answer is actually drawn from the paper."
     )
 
+    truncated = False
+    if settings.llm_provider == "ollama":
+        budget = ollama_content_budget()
+        if len(page_content) > budget:
+            page_content = page_content[:budget]
+            truncated = True
+
     metadata_block = json.dumps(page_metadata, indent=2) if page_metadata else "{}"
 
     user_message = (
@@ -361,4 +437,7 @@ async def answer_question(
 
     text = await _call_model(system, user_message)
 
-    return _parse_result(text, chat=True)
+    result = _parse_result(text, chat=True)
+    if truncated:
+        result["truncated"] = True
+    return result

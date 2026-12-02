@@ -147,7 +147,7 @@ same investigation JSON body:
 ```json
 {
   "ai": {
-    "baseUrl": "https://my-ai-server.example/v1",
+    "baseUrl": "https://models.example/v1",
     "model": "my-model",
     "apiKey": "user-provided-key"
   }

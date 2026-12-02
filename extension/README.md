@@ -1,4 +1,4 @@
-# Paper Scout extension · 0.3.0
+# Paper Scout extension · 0.4.0
 
 Load `extension/` unpacked in Chrome/Chromium 116+; no build is required.
 
@@ -12,8 +12,9 @@ Load `extension/` unpacked in Chrome/Chromium 116+; no build is required.
    current page and sends it to `/v1/chat`, then labels the answer as grounded or
    not established by the paper. Backend failures appear separately as errors.
 
-Start the backend using the root README instructions and configure its
-`LLM_PROVIDER` and the corresponding `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. The sidebar uses `/v1/investigations` and `/v1/chat` with versioned camelCase
+Start the backend using the root README instructions. Its `LLM_PROVIDER` is
+`ollama` (free, local, no key) in the example configuration, or `openai` or
+`anthropic` with the matching API key. The sidebar uses `/v1/investigations` and `/v1/chat` with versioned camelCase
 fields, matching `backend/app/models.py`. The capture/settings popup and sidebar now use the same versioned backend
 API. Save connection and accept Chrome’s host prompt before submitting; merely
 filling in a URL does not grant access. Custom AI settings
